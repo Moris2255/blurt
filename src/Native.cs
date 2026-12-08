@@ -30,11 +30,26 @@ namespace Blurt
 
         public static readonly IntPtr Marker = (IntPtr)0x426C7274; // "Blrt": marks our own injected keys
         public static INPUT Key(ushort vk, bool up) =>
-            new INPUT { type = 1, ki = new KEYBDINPUT { vk = vk, flags = up ? KEYEVENTF_KEYUP : 0, extra = Marker } };
+            new INPUT { type = 1, ki = new KEYBDINPUT { vk = vk, scan = (ushort)MapVirtualKey(vk, 0), flags = up ? KEYEVENTF_KEYUP : 0, extra = Marker } };
+        [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
 
         // ---- windows ----
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(int a, int b, bool attach);
+        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
+
+        /// <summary>Self-test only: bring our window to the front (Windows normally blocks background apps from doing that).</summary>
+        public static void ForceForeground(IntPtr h)
+        {
+            int me = GetCurrentThreadId(), fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+            bool attached = fg != me && AttachThreadInput(me, fg, true);
+            BringWindowToTop(h);
+            SetForegroundWindow(h);
+            if (attached) AttachThreadInput(me, fg, false);
+        }
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 

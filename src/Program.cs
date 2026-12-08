@@ -101,6 +101,10 @@ namespace Blurt
             var form = new Form { Text = "Blurt self-test", Width = 700, Height = 160, TopMost = true, StartPosition = FormStartPosition.CenterScreen };
             var box = new TextBox { Dock = DockStyle.Fill, Multiline = true, Font = new System.Drawing.Font("Segoe UI", 11) };
             form.Controls.Add(box);
+            Paster.Diagnose = true;
+            box.KeyDown += (s, e) => Log.Write($"selftest box key: {e.KeyCode} ctrl={e.Control}");
+            box.TextChanged += (s, e) => Log.Write($"selftest box text: {box.Text}");
+            Log.Write($"selftest form handle {(form.IsHandleCreated ? form.Handle : IntPtr.Zero)}");
             const string marker = "BLURT-CLIPBOARD-MARKER";
             int exit = 1;
             IntPtr previous = Native.GetForegroundWindow();
@@ -118,6 +122,7 @@ namespace Blurt
                 {
                     t.Stop();
                     string clip = Clipboard.ContainsText() ? Clipboard.GetText() : "(none)";
+                    o.WriteLine($"foreground now: {Native.GetForegroundWindow()} (form {form.Handle}), box focused {box.Focused}");
                     o.WriteLine($"recognized: {text}");
                     o.WriteLine($"textbox:    {box.Text}");
                     o.WriteLine($"release-to-text: {ms} ms");
@@ -139,12 +144,10 @@ namespace Blurt
                     if (!Engine.Installed) return;
                     poll.Stop();
                     watchdog.Start();
-                    // allowed to take focus right after our own (marked) Alt key press
-                    var alt = new[] { Native.Key(0x12, false), Native.Key(0x12, true) };
-                    Native.SendInput(2, alt, System.Runtime.InteropServices.Marshal.SizeOf<Native.INPUT>());
-                    Native.SetForegroundWindow(form.Handle);
+                    // take focus without pressing keys (an Alt tap would put the window into menu mode)
+                    Native.ForceForeground(form.Handle);
                     box.Focus();
-                    o.WriteLine($"focus ok: {Native.GetForegroundWindow() == form.Handle}");
+                    o.WriteLine($"focus ok: {Native.GetForegroundWindow() == form.Handle} (form {form.Handle}, box focused {box.Focused})");
                     // Hold: press … release.  Tap: tap … tap.  Double-tap: tap tap … tap.
                     int size = System.Runtime.InteropServices.Marshal.SizeOf<Native.INPUT>();
                     void Press(bool up) => Native.SendInput(1, new[] { new Native.INPUT { type = 1, ki = new Native.KEYBDINPUT { vk = F24, flags = up ? Native.KEYEVENTF_KEYUP : 0 } } }, size);

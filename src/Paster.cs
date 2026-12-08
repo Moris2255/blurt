@@ -10,6 +10,7 @@ namespace Blurt
     static class Paster
     {
         const ushort VK_CONTROL = 0x11, VK_V = 0x56;
+        public static bool Diagnose;
 
         /// <summary>Copy of the current clipboard (call on the UI thread, ideally while recognition runs).</summary>
         public static DataObject Save()
@@ -35,11 +36,13 @@ namespace Blurt
             // keep dictations out of Windows clipboard history / cloud clipboard
             o.SetData("ExcludeClipboardContentFromMonitorProcessing", false, new MemoryStream(new byte[4]));
             o.SetData("CanIncludeInClipboardHistory", false, new MemoryStream(new byte[4]));
-            Clipboard.SetDataObject(o, false, 5, 20);
+            Clipboard.SetDataObject(o, true, 5, 20); // copy=true: rendered right away, no round trip to us when the target reads it
             uint seq = GetClipboardSequenceNumber();
 
             var keys = new[] { Key(VK_CONTROL, false), Key(VK_V, false), Key(VK_V, true), Key(VK_CONTROL, true) };
-            SendInput((uint)keys.Length, keys, Marshal.SizeOf<INPUT>());
+            uint sent = SendInput((uint)keys.Length, keys, Marshal.SizeOf<INPUT>());
+            if (sent != keys.Length) Log.Write($"paste: SendInput sent {sent}/{keys.Length}, error {Marshal.GetLastWin32Error()}");
+            if (Diagnose) Log.Write($"paste: sent {sent}, foreground {GetForegroundWindow()}, clipboard has text {Clipboard.ContainsText()}");
 
             // the target app reads the clipboard asynchronously: restore a moment later,
             // and only if nobody copied something new in the meantime
