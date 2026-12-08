@@ -15,10 +15,11 @@ namespace Blurt
             Native.FullSpeed();
             if (args.Length > 0 && args[0] == "--transcribe") return Transcribe(args.Skip(1).ToArray());
             if (args.Length > 0 && args[0] == "--selftest") return SelfTest(args.Skip(1).ToArray());
+            if (args.Length > 0 && args[0] == "--mictest") return MicTest(args.Skip(1).ToArray());
 
             using (var single = new Mutex(true, @"Local\Blurt.SingleInstance", out bool first))
             {
-                if (!first) return 0;
+                if (!first) { MessageBox.Show("Blurt is already running – look for its icon in the tray.", "Blurt"); return 0; }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += (s, e) => Log.Write("crash: " + e.Exception);
@@ -61,6 +62,28 @@ namespace Blurt
                     return 0;
                 }
                 catch (Exception ex) { o.WriteLine("ERROR: " + ex); return 1; }
+            }
+        }
+
+        /// <summary>Blurt.exe --mictest – records 1.5 s from the default microphone and prints length + level.</summary>
+        static int MicTest(string[] args)
+        {
+            using (var o = Out(args))
+            {
+                try
+                {
+                    var r = new MicRecorder();
+                    var sw = Stopwatch.StartNew();
+                    r.Start();
+                    long open = sw.ElapsedMilliseconds;
+                    Thread.Sleep(1500);
+                    sw.Restart();
+                    var s = r.Stop();
+                    float peak = s.Length == 0 ? 0 : s.Max(x => Math.Abs(x));
+                    o.WriteLine($"open {open} ms, stop {sw.ElapsedMilliseconds} ms, {s.Length} samples ({s.Length / 16000.0:0.00} s), peak {peak:0.000}");
+                    return s.Length > 16000 ? 0 : 1;
+                }
+                catch (Exception ex) { o.WriteLine("ERROR: " + ex.Message); return 1; }
             }
         }
 

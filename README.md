@@ -75,6 +75,7 @@ Developer helpers:
 
 ```powershell
 Blurt.exe --transcribe speech.wav [--threads N]            # recognize WAV files, print text + timings
+Blurt.exe --mictest                                        # record 1.5 s from the default mic, print level
 $env:BLURT_FAKE_MIC="speech.wav"; Blurt.exe --selftest --mode Hold   # end-to-end test: fake mic → injected F24 → paste into a test box
 ```
 
